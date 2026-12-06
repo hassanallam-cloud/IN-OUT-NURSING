@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<title>كلية التمريض IN &amp; OUT</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1f4a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IN & OUT">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>
+html,body{margin:0;height:100%;background:#0f1f4a;font-family:Tahoma,Arial,sans-serif}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#eef2f8}
+#sp{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;
+ background:linear-gradient(135deg,#0f1f4a,#4f46e5);z-index:5;transition:opacity .35s}
+#sp img{width:96px;height:96px;border-radius:22px}#sp b{font-size:22px}#sp small{opacity:.8}
+#inst{position:fixed;bottom:16px;left:16px;z-index:8;background:#4f46e5;color:#fff;border:0;border-radius:14px;padding:11px 18px;font:700 14px Tahoma,Arial,sans-serif;box-shadow:0 10px 28px rgba(79,70,229,.45);display:none;cursor:pointer}
+#dbg{position:fixed;top:8px;right:8px;left:8px;z-index:20;background:#0f172a;color:#e2e8f0;border-radius:12px;padding:12px 14px;font:13px/1.8 Tahoma,Arial,sans-serif;direction:rtl;max-height:70vh;overflow:auto}
+#dbg .ok{color:#34d399}#dbg .no{color:#fb7185}
+#off{position:fixed;top:0;left:0;right:0;background:#b91c1c;color:#fff;text-align:center;padding:8px;z-index:9;font-weight:700;display:none}
+</style></head><body>
+<button id="inst">⬇ تثبيت التطبيق</button>
+<div id="off">لا يوجد اتصال بالإنترنت</div>
+<div id="sp"><img src="icon-192.png" alt=""><b>كلية التمريض IN &amp; OUT</b><small id="st">جاري التحميل…</small></div>
+<script>
+/* ضع هنا رابط تطبيق Apps Script (الذي ينتهي بـ /exec) بين العلامتين */
+const APP_URL = 'https://script.google.com/macros/s/AKfycbywR4UJwiML1Ktyk1FgAhA3Sbev6oi6enPJCw0vh9iD-ZKmcpIotcQDAGKRxBFLHNAm/exec';
+
+const sp = document.getElementById('sp'), st = document.getElementById('st');
+if (!/^https:\/\/script\.google\.com\/.+\/exec/.test(APP_URL)) {
+  st.textContent = 'لم يُضبط رابط التطبيق بعد — افتح index.html وضع الرابط في سطر APP_URL';
+} else {
+  const f = document.createElement('iframe');
+  f.setAttribute('allow', 'clipboard-write; fullscreen');
+  f.onload = () => { sp.style.opacity = 0; setTimeout(() => sp.remove(), 400); };
+  f.src = APP_URL;
+  document.body.appendChild(f);
+  setTimeout(() => { if (sp.isConnected) st.textContent = 'التحميل بطيء… تأكد من الاتصال بالإنترنت'; }, 12000);
+}
+const off = document.getElementById('off');
+const net = () => off.style.display = navigator.onLine ? 'none' : 'block';
+addEventListener('online', net); addEventListener('offline', net); net();
+/* تسجيل الـ service worker فوراً (لا ننتظر تحميل التطبيق داخل الإطار) */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+/* زر تثبيت صريح عندما يسمح المتصفح بالتثبيت */
+let dp = null; const ib = document.getElementById('inst');
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); dp = e; if (!matchMedia('(display-mode: standalone)').matches) ib.style.display = 'block'; });
+ib.onclick = async () => { if (!dp) return; dp.prompt(); await dp.userChoice.catch(() => {}); dp = null; ib.style.display = 'none'; };
+addEventListener('appinstalled', () => { ib.style.display = 'none'; });
+/* وضع الفحص: افتح الرابط وفي آخره ?debug=1 ليعرض سبب عدم ظهور التثبيت */
+if (/[?&]debug/.test(location.search)) (async () => {
+  const d = document.createElement('div'); d.id = 'dbg'; document.body.appendChild(d);
+  const L = (ok, t) => d.insertAdjacentHTML('beforeend', '<div class="' + (ok ? 'ok' : 'no') + '">' + (ok ? '✔ ' : '✖ ') + t + '</div>');
+  L(location.protocol === 'https:', 'الاتصال آمن (https)');
+  L(matchMedia('(display-mode: standalone)').matches, 'يعمل الآن كتطبيق مثبّت (إن كان ✖ فأنت في المتصفح)');
+  let mf = null;
+  try { const r = await fetch('manifest.webmanifest', { cache: 'no-store' }); L(r.ok, 'ملف manifest.webmanifest — الحالة ' + r.status); if (r.ok) mf = await r.json(); } catch (e) { L(false, 'تعذر قراءة manifest.webmanifest'); }
+  if (mf) {
+    L(!!(mf.name && mf.start_url && mf.display), 'الاسم و start_url و display موجودة (' + mf.display + ')');
+    for (const ic of (mf.icons || [])) { try { const r = await fetch(ic.src, { cache: 'no-store' }); L(r.ok, 'أيقونة ' + ic.sizes + ' (' + ic.purpose + ') — ' + r.status); } catch (e) { L(false, 'تعذر تحميل ' + ic.src); } }
+  }
+  try { const r = await fetch('sw.js', { cache: 'no-store' }); L(r.ok, 'ملف sw.js — الحالة ' + r.status); } catch (e) { L(false, 'تعذر قراءة sw.js'); }
+  if ('serviceWorker' in navigator) { const reg = await navigator.serviceWorker.getRegistration(); L(!!reg, 'الـ service worker مسجَّل' + (reg && reg.active ? ' وفعّال' : '')); } else L(false, 'المتصفح لا يدعم service worker');
+  L(!!dp, 'المتصفح أرسل إذن التثبيت (beforeinstallprompt) — إن كان ✖ فغالباً التطبيق مثبّت بالفعل أو المتصفح لا يدعم التثبيت');
+  setTimeout(() => L(!!dp, 'إذن التثبيت بعد 3 ثوانٍ'), 3000);
+})();
+</script></body></html>
